@@ -20,7 +20,7 @@ export async function getDashboardData() {
 export async function getAdminPortfolioItems() {
   await requireAdmin();
   const supabase = await createClient();
-  const { data, error } = await supabase.from("portfolio_items").select("*").order("sort_order", { ascending: true }).order("updated_at", { ascending: false });
+  const { data, error } = await supabase.from("portfolio_items").select("id, title, type, status, sort_order").order("sort_order", { ascending: true }).order("updated_at", { ascending: false });
   if (error) throw error;
   return data ?? [];
 }
@@ -36,9 +36,13 @@ export async function getAdminPortfolioItem(id: string) {
 export async function getAdminPosts() {
   await requireAdmin();
   const supabase = await createClient();
-  const { data, error } = await supabase.from("posts").select("*, categories(name)").order("updated_at", { ascending: false });
+  const { data, error } = await supabase.from("posts").select("id, title, status, categories(name)").order("updated_at", { ascending: false });
   if (error) throw error;
-  return data ?? [];
+  // 다대일 관계라 실제 응답은 객체지만, 타입 추론은 배열로 잡히므로 두 형태 모두 이름 하나로 정리한다.
+  return (data ?? []).map(({ categories, ...post }) => {
+    const category = Array.isArray(categories) ? categories[0] : categories;
+    return { ...post, category_name: typeof category?.name === "string" ? category.name : null };
+  });
 }
 
 export async function getAdminPost(id: string) {
@@ -53,6 +57,15 @@ export async function getAdminCategories() {
   await requireAdmin();
   const supabase = await createClient();
   const { data, error } = await supabase.from("categories").select("id, name").order("name");
+  if (error) throw error;
+  return data ?? [];
+}
+
+// 작성·수정 화면의 대표 이미지 선택과 본문 이미지 삽입에 필요한 열만 읽는다. 사용처 정보는 미디어 관리 화면(getAdminMedia)에서만 계산한다.
+export async function getAdminEditorMedia() {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("media").select("id, public_url, alt, storage_key").order("created_at", { ascending: false });
   if (error) throw error;
   return data ?? [];
 }
